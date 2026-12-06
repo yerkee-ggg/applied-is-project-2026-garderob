@@ -21,15 +21,14 @@ def api(method,path,**kwargs):
 st.markdown("<style>"+Path(__file__).with_name("style.css").read_text(encoding="utf-8-sig")+"</style>",unsafe_allow_html=True)
 st.markdown('<div class="brand-row"><div class="brand-mark">G</div><div><div class="brand-name">Гардероб</div><div class="brand-caption">Склад магазина одежды</div></div><div class="brand-note">Всё на своём месте</div></div>',unsafe_allow_html=True)
 if "flash" in st.session_state:st.success(st.session_state.pop("flash"))
-page=st.radio("Раздел",["Обзор","Каталог","Новый товар","Движение товара","Справочники","Журнал","База данных"],index=6 if st.query_params.get("view")=="database" else 0,horizontal=True,label_visibility="collapsed")
+page=st.radio("Раздел",["Обзор","Каталог","Новый товар","Движение товара","Справочники","Журнал"],horizontal=True,label_visibility="collapsed")
 headings={
  "Обзор":("Рабочее пространство","Склад под контролем","Главные цифры и товары, которым нужно внимание."),
  "Каталог":("Коллекция","Каталог одежды","Находите нужные позиции и управляйте ассортиментом."),
  "Новый товар":("Ассортимент","Добавить товар","Заполните карточку новой позиции."),
  "Движение товара":("Учёт","Движение товара","Поступления и списания в одном месте."),
  "Справочники":("Организация","Категории и поставщики","Порядок в ассортименте начинается с деталей."),
- "Журнал":("История","Журнал операций","Все изменения склада по порядку."),
- "База данных":("SQLite","База данных склада","Кестені таңдап, базада сақталған деректерді қараңыз.")
+ "Журнал":("История","Журнал операций","Все изменения склада по порядку.")
 }
 eyebrow,title,description=headings[page]
 st.markdown(f'<div class="page-heading"><div class="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>',unsafe_allow_html=True)
@@ -129,17 +128,6 @@ elif page=="Справочники":
         name=st.text_input("Компания");email=st.text_input("Email");phone=st.text_input("Телефон");city=st.text_input("Город")
         if st.form_submit_button("Добавить поставщика"):
             if api("POST","/suppliers",json=dict(name=name,email=email,phone=phone,city=city)) is not None:success("Поставщик добавлен")
-elif page=="База данных":
-    tables={"Товары — item":"/items","Категории — category":"/categories","Поставщики — supplier":"/suppliers","Движения — movement":"/movements","Журнал — auditevent":"/events"}
-    chosen=st.selectbox("Кестені таңдаңыз",list(tables))
-    endpoint=tables[chosen]
-    rows=api("GET",endpoint,params={"limit":1000} if endpoint=="/items" else {}) 
-    if rows is not None:
-        st.caption(f"Көрсетілген жазбалар: {len(rows)}")
-        st.dataframe(rows,hide_index=True,use_container_width=True)
-    st.caption("Бұл — сайт қолданатын нақты SQLite базасының API арқылы алынған деректері. Тауар/қозғалыс: алғашқы 1 000 жазбаға дейін, журнал: соңғы 100 оқиға.")
-    with st.expander("Кестелердің байланысы"):
-        st.markdown("**Category → Item ← Supplier**: әр тауар санат пен жеткізушіге байланысты.\n\n**Item → Movement**: әр қойма операциясы нақты тауарға байланысты.")
 else:st.dataframe(api("GET","/events") or [],hide_index=True,use_container_width=True)
 
 st.markdown('<div class="workspace-footer"><span>Гардероб</span><span>Пространство для порядка</span></div>',unsafe_allow_html=True)
