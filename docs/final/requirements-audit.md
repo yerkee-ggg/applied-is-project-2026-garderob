@@ -12,8 +12,10 @@
 | 7 | pytest және TestClient | test_api.py, test_ui.py; нақты нәтижелер evidence/ ішінде |
 
 ## Жеке растауды қажет ететін тармақтар
-- GitHub public репозиторийі және push: сілтеме/аккаунт берілмеген.
+- GitHub репозиторийі: https://github.com/yerkee-ggg/applied-is-project-2026-garderob. main тармағына push орындалды.
 - Docker Desktop және docker compose up --build: компьютерде Docker жоқ.
 - VS Code-та Copilot/Codeium кеңейтіміне аккаунтпен кіру: ұсыныс файлы дайын, аккаунт тексерілмеген.
 - Студенттің аты-жөні, тобы және жеке қорғау.
 - Жеті аптадағы commit тарихын бір күнде қайта жасау мүмкін емес; жалған даталар қойылмайды.
+
+Жергілікті тексеру: 22 API тесті және 1 Streamlit AppTest өтті; тәуелділік қақтығысы жоқ. Автор: Мейрам Гулназ, ИС-24А.
