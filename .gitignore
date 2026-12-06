@@ -1,0 +1,12 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite3
+*.sqlite3-*
+.env
+.pytest_cache/
+*.log
+evidence/
+build_report.py

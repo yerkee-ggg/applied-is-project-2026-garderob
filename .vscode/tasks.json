@@ -1,0 +1,9 @@
+{
+  "version":"2.0.0",
+  "tasks":[
+    {"label":"FastAPI · сервер","type":"shell","command":"powershell","args":["-NoProfile","-ExecutionPolicy","Bypass","-File","run.ps1","api"],"options":{"cwd":"${workspaceFolder}"},"problemMatcher":[],"presentation":{"panel":"dedicated","reveal":"always"}},
+    {"label":"Streamlit · интерфейс","type":"shell","command":"powershell","args":["-NoProfile","-ExecutionPolicy","Bypass","-File","run.ps1","ui"],"options":{"cwd":"${workspaceFolder}"},"problemMatcher":[],"presentation":{"panel":"dedicated","reveal":"always"}},
+    {"label":"Гардероб · полный запуск","dependsOn":["FastAPI · сервер","Streamlit · интерфейс"],"dependsOrder":"parallel","problemMatcher":[],"group":{"kind":"build","isDefault":true}},
+    {"label":"API · тесты","type":"shell","command":"powershell","args":["-NoProfile","-ExecutionPolicy","Bypass","-File","run.ps1","test"],"options":{"cwd":"${workspaceFolder}"},"problemMatcher":[]}
+  ]
+}

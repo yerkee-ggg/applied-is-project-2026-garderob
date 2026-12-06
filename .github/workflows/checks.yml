@@ -1,0 +1,39 @@
+name: Warehouse checks
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests-and-compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest
+      - run: docker compose config --quiet
+      - run: docker compose up --build -d --wait
+      - run: |
+          curl --fail http://127.0.0.1:8000/health
+          curl --fail http://127.0.0.1:8501/_stcore/health
+          python - <<'PY'
+          import requests
+          base="http://127.0.0.1:8000"
+          rows=requests.get(base+"/items",timeout=10)
+          rows.raise_for_status()
+          assert len(rows.json()) >= 36
+          data=dict(sku="CL-CITEST01",name="CI товар",price=1000,quantity=2,category_id=1,supplier_id=1)
+          r=requests.post(base+"/items",json=data,timeout=10)
+          assert r.status_code==201,r.text
+          item_id=r.json()["id"]
+          assert requests.patch(base+f"/items/{item_id}",json={"price":2000},timeout=10).json()["price"]==2000
+          assert requests.delete(base+f"/items/{item_id}",timeout=10).status_code==204
+          PY
+      - if: always()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down
