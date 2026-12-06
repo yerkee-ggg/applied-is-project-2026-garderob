@@ -1,9 +1,10 @@
 import os
+from pathlib import Path
 import requests
 import streamlit as st
 
 BASE_URL=os.getenv("BACKEND_URL","http://127.0.0.1:8000").rstrip("/")
-st.set_page_config(page_title="Гардероб",page_icon="👗",layout="wide")
+st.set_page_config(page_title="Гардероб",page_icon="G",layout="wide")
 
 def api(method,path,**kwargs):
     try:
@@ -17,10 +18,20 @@ def api(method,path,**kwargs):
     except requests.RequestException:
         st.error("Сервер недоступен. Запустите FastAPI и повторите попытку.");return None
 
-st.title("Гардероб")
-st.caption("Склад магазина одежды")
+st.markdown("<style>"+Path(__file__).with_name("style.css").read_text(encoding="utf-8-sig")+"</style>",unsafe_allow_html=True)
+st.markdown('<div class="brand-row"><div class="brand-mark">G</div><div><div class="brand-name">Гардероб</div><div class="brand-caption">Склад магазина одежды</div></div><div class="brand-note">Всё на своём месте</div></div>',unsafe_allow_html=True)
 if "flash" in st.session_state:st.success(st.session_state.pop("flash"))
-page=st.radio("Раздел",["Обзор","Каталог","Новый товар","Движение товара","Справочники","Журнал"],horizontal=True)
+page=st.radio("Раздел",["Обзор","Каталог","Новый товар","Движение товара","Справочники","Журнал"],horizontal=True,label_visibility="collapsed")
+headings={
+ "Обзор":("Рабочее пространство","Склад под контролем","Главные цифры и товары, которым нужно внимание."),
+ "Каталог":("Коллекция","Каталог одежды","Находите нужные позиции и управляйте ассортиментом."),
+ "Новый товар":("Ассортимент","Добавить товар","Заполните карточку новой позиции."),
+ "Движение товара":("Учёт","Движение товара","Поступления и списания в одном месте."),
+ "Справочники":("Организация","Категории и поставщики","Порядок в ассортименте начинается с деталей."),
+ "Журнал":("История","Журнал операций","Все изменения склада по порядку.")
+}
+eyebrow,title,description=headings[page]
+st.markdown(f'<div class="page-heading"><div class="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>',unsafe_allow_html=True)
 categories=api("GET","/categories")
 suppliers=api("GET","/suppliers")
 if categories is None or suppliers is None:st.stop()
@@ -49,21 +60,34 @@ if page=="Обзор":
     data=api("GET","/summary")
     if data:
         cols=st.columns(4)
-        for col,label,key in zip(cols,["Товаров","Единиц","Стоимость, ₸","Нужно пополнить"],["positions","units","value","low_stock"]):col.metric(label,f'{data[key]:,.0f}')
-        st.info("Изменения сохраняются в SQLite через FastAPI. Очистка браузера не удаляет складскую базу.")
+        for col,label,key in zip(cols,["Товаров","Единиц","Стоимость, ₸","Нужно пополнить"],["positions","units","value","low_stock"]):col.metric(label,f'{data[key]:,.0f}'.replace(',',' '))
+        overview_items=api("GET","/items",params={"limit":1000}) or []
+        left,right=st.columns([2,1],gap="large")
+        with left:
+            st.subheader("Пора пополнить")
+            low_items=[p for p in overview_items if p["quantity"]<=p["min_stock"]]
+            if low_items:
+                st.dataframe([{"Товар":p["name"],"Артикул":p["sku"],"Остаток":p["quantity"],"Минимум":p["min_stock"]} for p in low_items[:6]],hide_index=True,use_container_width=True)
+            else:st.success("Запасов достаточно. Все позиции выше минимального остатка.")
+        with right:
+            st.subheader("Ассортимент")
+            st.dataframe([{"Категория":name,"Позиций":sum(p["category_id"]==cid for p in overview_items)} for cid,name in cat_names.items()],hide_index=True,use_container_width=True)
+        st.caption("Оперативный обзор первых 1 000 позиций каталога.")
 elif page=="Каталог":
     search=st.text_input("Поиск по названию или артикулу")
-    a,b,c=st.columns(3)
-    low=a.number_input("Цена от",min_value=0.0,value=0.0)
-    high=b.number_input("Цена до",min_value=0.0,value=10000000.0)
-    cat=c.selectbox("Категория", [None]+list(cat_names),format_func=lambda v:cat_names.get(v,"Все"))
-    offset=st.number_input("Пропустить записей",min_value=0,value=0,step=100)
+    with st.expander("Фильтры и страницы"):
+        a,b,c=st.columns(3)
+        low=a.number_input("Цена от",min_value=0.0,value=0.0)
+        high=b.number_input("Цена до",min_value=0.0,value=10000000.0)
+        cat=c.selectbox("Категория", [None]+list(cat_names),format_func=lambda v:cat_names.get(v,"Все"))
+        page_number=st.number_input("Страница",min_value=1,value=1,step=1)
+    offset=(page_number-1)*100
     params=dict(search=search,min_price=low,max_price=high,offset=offset,limit=100)
     if cat is not None:params["category_id"]=cat
     items=api("GET","/items",params=params)
     if items is not None:
         st.dataframe([{"Артикул":p["sku"],"Название":p["name"],"Категория":cat_names[p["category_id"]],"Поставщик":sup_names[p["supplier_id"]],"Размер":p["size"],"Цвет":p["color"],"Цена, ₸":p["price"],"Остаток":p["quantity"],"Минимум":p["min_stock"],"Активен":p["active"]} for p in items],hide_index=True,use_container_width=True)
-        st.caption(f"Загружено {len(items)} записей. Размер страницы — 100.")
+        st.caption(f"{len(items)} позиций на странице · страница {page_number}")
         if items:
             selected=st.selectbox("Выберите товар для изменения",items,format_func=lambda p:f'{p["sku"]} · {p["name"]}')
             with st.expander("Редактировать товар"):
@@ -71,9 +95,10 @@ elif page=="Каталог":
                     values=item_fields("edit",selected)
                     if st.form_submit_button("Сохранить изменения"):
                         if api("PATCH",f'/items/{selected["id"]}',json=values) is not None:success("Товар изменён")
-            confirm=st.checkbox("Подтверждаю удаление выбранного товара")
-            if st.button("Удалить товар",disabled=not confirm):
-                if api("DELETE",f'/items/{selected["id"]}') is not None:success("Товар удалён")
+            with st.expander("Удаление товара"):
+                confirm=st.checkbox("Подтверждаю удаление выбранного товара")
+                if st.button("Удалить товар",disabled=not confirm):
+                    if api("DELETE",f'/items/{selected["id"]}') is not None:success("Товар удалён")
 elif page=="Новый товар":
     if not categories or not suppliers:st.info("Сначала добавьте категорию и поставщика в справочниках.")
     else:
@@ -104,3 +129,5 @@ elif page=="Справочники":
         if st.form_submit_button("Добавить поставщика"):
             if api("POST","/suppliers",json=dict(name=name,email=email,phone=phone,city=city)) is not None:success("Поставщик добавлен")
 else:st.dataframe(api("GET","/events") or [],hide_index=True,use_container_width=True)
+
+st.markdown('<div class="workspace-footer"><span>Гардероб</span><span>Пространство для порядка</span></div>',unsafe_allow_html=True)

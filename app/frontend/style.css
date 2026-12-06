@@ -1,0 +1,47 @@
+/* Calm editorial warehouse interface; native controls remain keyboard accessible. */
+:root { --ink:#242c28; --muted:#768078; --line:#e3e7e0; --green:#365a45; }
+.stApp { background:#f7f8f4; color:var(--ink); }
+[data-testid="stHeader"] { background:transparent; }
+.stAppDeployButton { display:none; }
+.block-container { max-width:1280px; padding:2.6rem 3rem 4rem; }
+.brand-row { display:flex; align-items:center; gap:14px; padding-bottom:26px; border-bottom:1px solid var(--line); margin-bottom:22px; }
+.brand-mark { display:grid; place-items:center; width:45px; height:45px; border:1px solid #c7d1c3; border-radius:13px; font-family:Georgia,serif; font-size:29px; color:var(--green); background:#edf1e7; }
+.brand-name { font-size:24px; font-weight:650; letter-spacing:-.8px; line-height:1.1; }
+.brand-caption { color:var(--muted); font-size:11px; letter-spacing:1.4px; text-transform:uppercase; margin-top:6px; }
+.brand-note { margin-left:auto; color:var(--muted); font-size:12px; }
+.page-heading { margin:26px 0 22px; }
+.page-heading .eyebrow { font-size:10px; letter-spacing:1.8px; text-transform:uppercase; color:var(--green); margin-bottom:10px; }
+.page-heading h1 { font-size:34px !important; letter-spacing:-1.2px; font-weight:550 !important; padding:0 0 8px !important; line-height:1.2; }
+.page-heading p { color:var(--muted); font-size:14px; margin:0; }
+h2,h3 { letter-spacing:-.45px; color:var(--ink); }
+h3 { font-size:19px !important; font-weight:550 !important; }
+[data-testid="stRadio"] [role="radiogroup"] { gap:5px; flex-wrap:wrap; padding:0 0 18px; border-bottom:1px solid var(--line); }
+[data-testid="stRadio"] label[data-baseweb="radio"] { padding:9px 15px; border-radius:8px; margin:0; color:#70796f; transition:background .15s; }
+[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child { opacity:0; position:absolute; width:1px; height:1px; }
+[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) { background:#e7edde; color:#294936; }
+[data-testid="stRadio"] label[data-baseweb="radio"]:focus-within { outline:2px solid #8ca180; outline-offset:2px; }
+[data-testid="stRadio"] label[data-baseweb="radio"]:hover { background:#edf0e7; }
+[data-testid="stMetric"] { background:white; border:1px solid var(--line); border-radius:14px; padding:23px 25px; margin-bottom:25px; }
+[data-testid="stMetricLabel"] { color:var(--muted); font-size:12px; }
+[data-testid="stMetricValue"] { font-size:30px; font-weight:500; letter-spacing:-1px; }
+[data-testid="stDataFrame"] { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:white; }
+[data-testid="stForm"] { border:1px solid var(--line); background:white; border-radius:14px; padding:26px; }
+[data-testid="stExpander"] { border:1px solid var(--line); border-radius:12px; background:#fff; }
+[data-testid="stExpander"] details { border:none; }
+[data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"] { background:#fff !important; border-color:#dfe5da !important; border-radius:9px !important; }
+.stButton button, .stFormSubmitButton button { border-radius:9px; padding:8px 19px; font-weight:500; border-color:#d5ddcf; }
+.stButton button:hover, .stFormSubmitButton button:hover { border-color:#365a45; color:#365a45; }
+.stFormSubmitButton button { background:#365a45; color:#fff; border-color:#365a45; }
+.stFormSubmitButton button:hover { background:#294936; color:#fff; }
+[data-testid="stCaptionContainer"] { color:var(--muted); }
+.workspace-footer { color:#8a9387; font-size:11px; border-top:1px solid var(--line); padding-top:18px; margin-top:44px; display:flex; justify-content:space-between; }
+@media (max-width:700px) {
+ .block-container { padding:1.7rem 1rem 3rem; }
+ .brand-note { display:none; }
+ .page-heading h1 { font-size:28px !important; }
+ [data-testid="stRadio"] label[data-baseweb="radio"] { padding:8px 10px; font-size:12px; }
+ [data-testid="stMetric"] { padding:17px; margin-bottom:8px; }
+ [data-testid="stForm"] { padding:17px; }
+}
+
+[data-testid="stDecoration"] { display:none; }
