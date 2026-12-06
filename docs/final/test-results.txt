@@ -1,0 +1,7 @@
+API tests: 22 passed
+Streamlit AppTest: 1 passed (create, search, edit, delete)
+Total: 23 passed
+Warnings: 24 SQLModel/Pydantic deprecation warnings
+Pip check: no broken requirements
+Docker runtime: verified on GitHub Actions Ubuntu
+Docker Desktop on this Windows machine: not installed

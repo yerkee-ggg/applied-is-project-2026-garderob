@@ -18,7 +18,7 @@
 Баға, қор және қозғалысқа CHECK; артикул мен email үшін UNIQUE; сыртқы кілттер қосулы.
 
 ## 3. Технологиялар
-Python 3.12, FastAPI, Uvicorn, SQLModel/SQLAlchemy, SQLite, Streamlit, Requests; pytest және httpx/TestClient. IDE — VS Code. AI көмекші код дайындау мен тексеруге қолданылды. Docker және Compose конфигурациясы бар; осы компьютерде Docker Engine орнатылмағандықтан контейнерлердің нақты құрастырылуы бөлек расталуы тиіс.
+Python 3.12, FastAPI, Uvicorn, SQLModel/SQLAlchemy, SQLite, Streamlit, Requests; pytest және httpx/TestClient. IDE — VS Code. AI көмекші код дайындау мен тексеруге қолданылды. Docker Compose GitHub Actions (Ubuntu) ортасында тексерілді: build, healthchecks және контейнердегі CRUD сәтті өтті. Осы Windows компьютерінде Docker Desktop орнатылмаған.
 
 ## 4. Жергілікті іске қосу
 PowerShell-ді осы папкада ашыңыз:
@@ -45,7 +45,7 @@ Docker Desktop және Linux containers режимі қажет:
 
     docker compose down
 
-down -v volume-ды өшіреді: резервтік көшірмесіз қолданбаңыз. Нақты контейнерлік тексерудің өтпегенін docs/final/requirements-audit.md құжатынан қараңыз.
+down -v volume-ды өшіреді: резервтік көшірмесіз қолданбаңыз. Нақты контейнерлік тексеру: https://github.com/yerkee-ggg/applied-is-project-2026-garderob/actions/runs/47677266527
 
 ## 6. Тесттер
 
@@ -66,7 +66,7 @@ GET/POST /items, GET/PATCH/DELETE /items/{id}; GET/POST /categories, /suppliers,
 Немесе ескі сайттан экспортталған JSON жолын көрсетіңіз. Тауарлар, санаттар, жеткізушілер және қолда бар тауарға байланысты қозғалыстар көшіріледі; бастапқы қор қайта қосылмайды. Баптаулар, жеке мәзірлер және жойылған тауардың тарихы ескі көшірмеде қалады. Бос емес базаға импорт қабылданбайды. Seed бұрын бар тауарларды ауыстырмайды.
 
 ## 9. Git және шектеулер
-.gitignore venv, база, пароль мен журнал файлдарын шығармайды. Жергілікті Git репозиторийі дайындалады. Қашықтағы репозиторий: https://github.com/yerkee-ggg/applied-is-project-2026-garderob. Жіберудің нақты нәтижесі аяқталу хабарламасында көрсетіледі.
+.gitignore venv, база, пароль мен журнал файлдарын шығармайды. Жергілікті Git репозиторийі дайындалады. Қашықтағы репозиторий: https://github.com/yerkee-ggg/applied-is-project-2026-garderob. main тармағына push орындалды.
 Өз репозиторийіңіз болғанда:
 
     git remote add origin <өз-репозиторийіңіздің-сілтемесі>
@@ -75,3 +75,8 @@ GET/POST /items, GET/PATCH/DELETE /items/{id}; GET/POST /categories, /suppliers,
 Бұрынғы апталардың commit тарихы қолдан жасалмайды. Жеке қорғауды студент өткізеді. Бұл жергілікті қойма жүйесі; интернетке ашуға арналған авторизация әзірленбеген.
 
 Қос сервисті бір терминалдан іске қосу: .venv/Scripts/python.exe launch.py немесе Запустить.cmd. Ескі интерфейс үшін python server.py қолданыңыз.
+
+## Тексеру нәтижесі
+23 pytest тексеруі сәтті. Windows жергілікті орындау және Ubuntu CI тексерілді. Docker build/Compose/CRUD — success. https://github.com/yerkee-ggg/applied-is-project-2026-garderob/actions/runs/47677266527
+
+Қазақша Word есебі: [Гардероб есебі](docs/final/Гардероб_есеп.docx). Автор: Мейрам Гулназ, ИС-24А.
