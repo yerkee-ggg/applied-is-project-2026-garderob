@@ -2,6 +2,8 @@ import os
 from pathlib import Path
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
+from app.frontend.reports import catalog_rows,csv_report,print_report
 
 BASE_URL=os.getenv("BACKEND_URL","http://127.0.0.1:8000").rstrip("/")
 st.set_page_config(page_title="Гардероб",page_icon="G",layout="wide")
@@ -55,6 +57,8 @@ if logout_col.button("Выйти",use_container_width=True):
     api("POST","/auth/logout")
     st.session_state.pop("auth_token",None);st.session_state.pop("auth_user",None);st.rerun()
 page=st.radio("Раздел",["Обзор","Каталог","Новый товар","Движение товара","Справочники","Журнал"],horizontal=True,label_visibility="collapsed")
+previous_page=st.session_state.get("_previous_page")
+st.session_state._previous_page=page
 headings={
  "Обзор":("Рабочее пространство","Склад под контролем","Главные цифры и товары, которым нужно внимание."),
  "Каталог":("Коллекция","Каталог одежды","Находите нужные позиции и управляйте ассортиментом."),
@@ -107,20 +111,56 @@ if page=="Обзор":
             st.dataframe([{"Категория":name,"Позиций":sum(p["category_id"]==cid for p in overview_items)} for cid,name in cat_names.items()],hide_index=True,use_container_width=True)
         st.caption("Оперативный обзор первых 1 000 позиций каталога.")
 elif page=="Каталог":
-    search=st.text_input("Поиск по названию или артикулу")
+    defaults={"search":"","min_price":0.0,"max_price":10000000.0,"category_id":None,"stock":"all","sort_by":"id","direction":"asc"}
+    keys={name:"catalog_"+name for name in defaults}
+    if previous_page!="Каталог":
+        saved_filters=api("GET","/preferences/catalog")
+        if saved_filters is None:st.stop()
+        for name,default in defaults.items():st.session_state[keys[name]]=saved_filters.get(name,default)
+        if st.session_state[keys["category_id"]] not in cat_names:st.session_state[keys["category_id"]]=None
+        st.session_state.catalog_page=1
+        st.session_state.pop("pending_delete",None)
+    def reset_page():st.session_state.catalog_page=1
+    def reset_filters():
+        result=api("PUT","/preferences/catalog",json=defaults)
+        if result is not None:
+            for name,value in defaults.items():st.session_state[keys[name]]=value
+            st.session_state.catalog_page=1
+            st.session_state.flash="Фильтры сброшены"
+    search=st.text_input("Поиск по названию или артикулу",key=keys["search"],max_chars=100,on_change=reset_page)
     with st.expander("Фильтры и страницы"):
         a,b,c=st.columns(3)
-        low=a.number_input("Цена от",min_value=0.0,value=0.0)
-        high=b.number_input("Цена до",min_value=0.0,value=10000000.0)
-        cat=c.selectbox("Категория", [None]+list(cat_names),format_func=lambda v:cat_names.get(v,"Все"))
-        page_number=st.number_input("Страница",min_value=1,value=1,step=1)
-    offset=(page_number-1)*100
-    params=dict(search=search,min_price=low,max_price=high,offset=offset,limit=100)
-    if cat is not None:params["category_id"]=cat
-    items=api("GET","/items",params=params)
+        low=a.number_input("Цена от",min_value=0.0,max_value=10000000.0,key=keys["min_price"],on_change=reset_page)
+        high=b.number_input("Цена до",min_value=0.0,max_value=10000000.0,key=keys["max_price"],on_change=reset_page)
+        cat=c.selectbox("Категория",[None]+list(cat_names),format_func=lambda v:cat_names.get(v,"Все"),key=keys["category_id"],on_change=reset_page)
+        stock=st.selectbox("Наличие",["all","in","out","low"],format_func={"all":"Все товары","in":"В наличии","out":"Нет в наличии","low":"Нужно пополнить"}.get,key=keys["stock"],on_change=reset_page)
+        page_number=st.number_input("Страница",min_value=1,step=1,key="catalog_page")
+    a,b=st.columns([2,1])
+    sort_by=a.selectbox("Сортировка",["id","name","sku","price","quantity"],format_func={"id":"По порядку добавления","name":"По названию","sku":"По артикулу","price":"По цене","quantity":"По остатку"}.get,key=keys["sort_by"],on_change=reset_page)
+    direction=b.selectbox("Порядок",["asc","desc"],format_func={"asc":"По возрастанию","desc":"По убыванию"}.get,key=keys["direction"],on_change=reset_page)
+    filters=dict(search=search,min_price=low,max_price=high,category_id=cat,stock=stock,sort_by=sort_by,direction=direction)
+    save_col,reset_col=st.columns(2)
+    if save_col.button("Сохранить фильтры",use_container_width=True):
+        if api("PUT","/preferences/catalog",json=filters) is not None:st.success("Фильтры сохранены в аккаунте. Они загрузятся при следующем входе.")
+    reset_col.button("Сбросить фильтры",on_click=reset_filters,use_container_width=True)
+    params={k:v for k,v in filters.items() if v is not None}
+    params.update(offset=(page_number-1)*100,limit=100)
+    if low>high:
+        st.error("Цена от не должна превышать цену до");items=None
+    else:items=api("GET","/items",params=params)
     if items is not None:
-        st.dataframe([{"Артикул":p["sku"],"Название":p["name"],"Категория":cat_names[p["category_id"]],"Поставщик":sup_names[p["supplier_id"]],"Размер":p["size"],"Цвет":p["color"],"Цена, ₸":p["price"],"Остаток":p["quantity"],"Минимум":p["min_stock"],"Активен":p["active"]} for p in items],hide_index=True,use_container_width=True)
+        rows=catalog_rows(items,cat_names,sup_names)
+        if rows:st.dataframe(rows,hide_index=True,use_container_width=True)
+        else:st.info("По заданным фильтрам ничего не найдено.")
         st.caption(f"{len(items)} позиций на странице · страница {page_number}")
+        if rows:
+            description=f"Страница {page_number}; поиск: {search or 'все'}; цена: {low:g}–{high:g} ₸; категория: {cat_names.get(cat,'все')}; наличие: "+{"all":"все","in":"в наличии","out":"нет в наличии","low":"нужно пополнить"}[stock]
+            document=print_report(rows,description)
+            st.download_button("Скачать CSV",data=csv_report(rows),file_name="garderob-catalog.csv",mime="text/csv",use_container_width=True)
+            with st.expander("Печать каталога"):
+                st.caption("Печать и CSV включают текущую страницу с выбранными фильтрами и сортировкой.")
+                components.html(document,height=180,scrolling=True)
+                st.download_button("Скачать версию для печати",data=document,file_name="garderob-print.html",mime="text/html",use_container_width=True)
         if items:
             selected=st.selectbox("Выберите товар для изменения",items,format_func=lambda p:f'{p["sku"]} · {p["name"]}')
             with st.expander("Редактировать товар"):
@@ -128,10 +168,17 @@ elif page=="Каталог":
                     values=item_fields("edit",selected)
                     if st.form_submit_button("Сохранить изменения"):
                         if api("PATCH",f'/items/{selected["id"]}',json=values) is not None:success("Товар изменён")
-            with st.expander("Удаление товара"):
-                confirm=st.checkbox("Подтверждаю удаление выбранного товара")
-                if st.button("Удалить товар",disabled=not confirm):
-                    if api("DELETE",f'/items/{selected["id"]}') is not None:success("Товар удалён")
+            if st.session_state.get("pending_delete") not in (None,selected["id"]):st.session_state.pop("pending_delete",None)
+            if st.button("Удалить товар"):
+                st.session_state.pending_delete=selected["id"];st.rerun()
+            if st.session_state.get("pending_delete")==selected["id"]:
+                st.warning(f'Точно удалить «{selected["name"]}» ({selected["sku"]})?')
+                yes,no=st.columns(2)
+                if yes.button("Да, удалить",type="primary",use_container_width=True):
+                    if api("DELETE",f'/items/{selected["id"]}') is not None:
+                        st.session_state.pop("pending_delete",None);success("Товар удалён")
+                if no.button("Отмена",use_container_width=True):
+                    st.session_state.pop("pending_delete",None);st.rerun()
 elif page=="Новый товар":
     if not categories or not suppliers:st.info("Сначала добавьте категорию и поставщика в справочниках.")
     else:

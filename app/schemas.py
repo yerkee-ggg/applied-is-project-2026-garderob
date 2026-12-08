@@ -50,3 +50,20 @@ class MovementCreate(BaseModel):
     kind: str = Field(pattern=r"^(receipt|issue)$")
     quantity: int = Field(strict=True,gt=0,le=100000)
     note: str = Field(min_length=3,max_length=200)
+from typing import Literal
+from pydantic import model_validator
+
+class CatalogFilters(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    search: str = Field(default="",max_length=100)
+    min_price: float = Field(default=0,ge=0,le=10000000,allow_inf_nan=False)
+    max_price: float = Field(default=10000000,ge=0,le=10000000,allow_inf_nan=False)
+    category_id: int | None = Field(default=None,gt=0)
+    stock: Literal["all","in","out","low"] = "all"
+    sort_by: Literal["id","name","sku","price","quantity"] = "id"
+    direction: Literal["asc","desc"] = "asc"
+
+    @model_validator(mode="after")
+    def price_range(self):
+        if self.min_price>self.max_price:raise ValueError("Цена от не должна превышать цену до")
+        return self

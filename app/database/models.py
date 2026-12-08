@@ -73,3 +73,7 @@ class AccessSession(SQLModel, table=True):
     token_hash: str = Field(sa_column=Column(String(64),unique=True,nullable=False))
     account_id: int = Field(foreign_key="account.id")
     expires_at: int
+
+class CatalogPreference(SQLModel, table=True):
+    account_id: int = Field(primary_key=True,foreign_key="account.id")
+    data_json: str

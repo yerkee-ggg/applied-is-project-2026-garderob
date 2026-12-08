@@ -1,3 +1,4 @@
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func
 from sqlmodel import Session, select
@@ -8,14 +9,19 @@ from app.services.stock import require_item,check_links,audit,apply_movement
 
 router=APIRouter()
 @router.get("/items",response_model=list[Item])
-def items(search: str="", min_price: float | None=Query(None,ge=0), max_price: float | None=Query(None,ge=0), category_id: int | None=None, offset:int=Query(0,ge=0),limit:int=Query(100,ge=1,le=1000),session:Session=Depends(get_session)):
+def items(search: str="", min_price: float | None=Query(None,ge=0), max_price: float | None=Query(None,ge=0), category_id: int | None=None, stock:Literal["all","in","out","low"]="all", sort_by:Literal["id","name","sku","price","quantity"]="id", direction:Literal["asc","desc"]="asc", offset:int=Query(0,ge=0),limit:int=Query(100,ge=1,le=1000),session:Session=Depends(get_session)):
     if min_price is not None and max_price is not None and min_price>max_price:raise HTTPException(422,"Неверный диапазон цен")
     query=select(Item)
     if search:query=query.where(Item.name.contains(search,autoescape=True)|Item.sku.contains(search,autoescape=True))
     if min_price is not None:query=query.where(Item.price>=min_price)
     if max_price is not None:query=query.where(Item.price<=max_price)
     if category_id is not None:query=query.where(Item.category_id==category_id)
-    return session.exec(query.order_by(Item.id).offset(offset).limit(limit)).all()
+    if stock=="in":query=query.where(Item.quantity>0)
+    elif stock=="out":query=query.where(Item.quantity==0)
+    elif stock=="low":query=query.where(Item.quantity<=Item.min_stock)
+    column={"id":Item.id,"name":Item.name,"sku":Item.sku,"price":Item.price,"quantity":Item.quantity}[sort_by]
+    order=column.desc() if direction=="desc" else column.asc()
+    return session.exec(query.order_by(order,Item.id).offset(offset).limit(limit)).all()
 
 @router.post("/items",response_model=Item,status_code=201)
 def create_item(command:ItemCreate,session:Session=Depends(get_session)):

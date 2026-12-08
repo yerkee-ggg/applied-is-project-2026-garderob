@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError,OperationalError
 from app.database.db import init_db
 from app.routers.items import router
 from app.auth import router as auth_router,current_user
+from app.routers.preferences import router as preferences_router
 
 @asynccontextmanager
 async def lifespan(app):
@@ -13,6 +14,7 @@ async def lifespan(app):
 
 app=FastAPI(title="Гардероб — склад магазина одежды",version="2.0.0",lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(preferences_router)
 app.include_router(router,dependencies=[Depends(current_user)])
 
 @app.exception_handler(IntegrityError)
