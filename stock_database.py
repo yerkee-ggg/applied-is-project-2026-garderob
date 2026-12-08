@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler
+from legacy_auth import initialize_auth, authenticated, auth_get, auth_post
 
 LIMIT = 20 * 1024 * 1024
 
@@ -12,11 +13,12 @@ class StockHandler(SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()
 
-    def reply(self, status, value):
+    def reply(self, status, value, cookie=None):
         data = json.dumps(value, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
+        if cookie: self.send_header('Set-Cookie', cookie)
         self.end_headers()
         self.wfile.write(data)
 
@@ -24,6 +26,8 @@ class StockHandler(SimpleHTTPRequestHandler):
         return sqlite3.connect(self.server.database_path)
 
     def do_GET(self):
+        if self.path in ('/api/auth/status', '/api/auth/me'):
+            return auth_get(self)
         if self.path.split('?', 1)[0] in ('/', '/index.html'):
             html = (Path(self.directory) / 'index.html').read_bytes()
             html = html.replace(b'<head>', b'<head><meta name="stock-storage" content="sqlite">', 1)
@@ -35,6 +39,8 @@ class StockHandler(SimpleHTTPRequestHandler):
             return
         if self.path != '/api/stock':
             return super().do_GET()
+        if not authenticated(self):
+            return self.reply(401, {'error': 'Войдите в аккаунт'})
         try:
             with closing(self.database()) as db:
                 row = db.execute('SELECT revision, data FROM stock WHERE id=1').fetchone()
@@ -45,6 +51,8 @@ class StockHandler(SimpleHTTPRequestHandler):
     def do_PUT(self):
         if self.path != '/api/stock':
             return self.reply(404, {'error': 'Unknown endpoint'})
+        if not authenticated(self):
+            return self.reply(401, {'error': 'Войдите в аккаунт'})
         if self.headers.get_content_type() != 'application/json' or self.headers.get('Origin') not in (None, 'http://'+self.headers.get('Host', '')):
             return self.reply(403, {'error': 'Local JSON requests only'})
         try:
@@ -72,7 +80,13 @@ class StockHandler(SimpleHTTPRequestHandler):
         except sqlite3.Error:
             self.reply(500, {'error': 'Database write failed'})
 
+    def do_POST(self):
+        if self.path.startswith('/api/auth/'):
+            return auth_post(self)
+        self.reply(404, {'error': 'Unknown endpoint'})
+
 def initialize(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db, db:
+        initialize_auth(db)
         db.execute('CREATE TABLE IF NOT EXISTS stock (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>0), data TEXT NOT NULL)')

@@ -21,6 +21,7 @@ export class SqliteRepository {
     xhr.open(method, '/api/stock', false);
     if (body) xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.send(body ? JSON.stringify(body) : null);
+    if(xhr.status===401)window.dispatchEvent(new Event('garderob-auth-required'));
     if (xhr.status !== 200) throw new Error('SQLite request failed: ' + xhr.status);
     return JSON.parse(xhr.responseText);
   }

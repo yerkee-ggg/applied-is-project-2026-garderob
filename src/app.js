@@ -1,4 +1,5 @@
 import {store} from './store.js';
+import {printStockReport} from './print-report.js';
 import {navigation} from './navigation.js';
 import {notify,confirmDialog,showErrors} from './components.js';
 import {esc,setCurrency,today} from './utils.js';
@@ -49,7 +50,7 @@ function render() {
   document.querySelector('#app').innerHTML=`
     <header class="topbar"><div class="topbar-inner">
       <a class="brand" href="#dashboard"><span>G</span><div>${esc(store.settings.shop)}<small>${esc(store.settings.subtitle)}</small></div></a>
-      <div class="topbar-status"><span class="status-dot"></span>Рабочее пространство<span class="user">${esc(store.settings.operator)}</span></div>
+      <div class="topbar-status"><span class="status-dot"></span>Рабочее пространство<span class="user">${esc(window.garderobUser||store.settings.operator)}</span><button type="button" class="secondary logout-button" data-action="logout">Выйти</button></div>
     </div></header>
     <div class="nav-shell"><div class="nav-inner">${navigation(active,store.nav)}<span class="currency-label">${esc(store.settings.currency)}</span></div></div>
     <div class="workspace"><main id="main" tabindex="-1"><div class="page-context"><span>Рабочее пространство / ${esc(label)}</span><span>Сохранение в браузере · ${store.products.length} товаров</span></div>${content}</main>
@@ -137,6 +138,7 @@ document.addEventListener('click',e=>{
   const separator=action.indexOf(':'),type=separator<0?action:action.slice(0,separator),arg=separator<0?'':action.slice(separator+1);
   switch(type) {
     case 'go':navigate(arg);break;
+    case 'print-report':printStockReport(store,current==='catalog'?filters:undefined);break;
     case 'delete':notify('Удаление требует подтверждения','warning');deleteEntity('Удалить товар?','Товар будет удалён. История операций останется в журнале.',()=>store.deleteProduct(Number(arg))?'':'Товар уже отсутствует','catalog');break;
     case 'delete-supplier':deleteEntity('Удалить поставщика?','Удалить компанию из справочника? Используемый в товарах поставщик не будет удалён.',()=>store.deleteSupplier(Number(arg)),'suppliers');break;
     case 'delete-movement':deleteEntity('Удалить складскую операцию?','Операция будет отменена, остаток товара пересчитается. Отрицательный остаток запрещён.',()=>store.deleteMovement(Number(arg)),'movements');break;
