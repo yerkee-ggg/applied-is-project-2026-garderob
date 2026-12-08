@@ -1,9 +1,10 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI,Request
+from fastapi import FastAPI,Request,Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError,OperationalError
 from app.database.db import init_db
 from app.routers.items import router
+from app.auth import router as auth_router,current_user
 
 @asynccontextmanager
 async def lifespan(app):
@@ -11,7 +12,8 @@ async def lifespan(app):
     yield
 
 app=FastAPI(title="Гардероб — склад магазина одежды",version="2.0.0",lifespan=lifespan)
-app.include_router(router)
+app.include_router(auth_router)
+app.include_router(router,dependencies=[Depends(current_user)])
 
 @app.exception_handler(IntegrityError)
 async def integrity_error(request:Request,exc):

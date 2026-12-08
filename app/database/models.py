@@ -59,3 +59,17 @@ class ImportSource(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     fingerprint: str = Field(sa_column=Column(String(64), unique=True, nullable=False))
     imported_at: datetime = Field(default_factory=lambda:datetime.now(timezone.utc))
+
+class Account(SQLModel, table=True):
+    __table_args__ = (CheckConstraint("id = 1"),)
+    id: int = Field(default=1, primary_key=True)
+    username: str = Field(sa_column=Column(String(40),unique=True,nullable=False))
+    password_hash: str
+    failed_attempts: int = 0
+    locked_until: int = 0
+
+class AccessSession(SQLModel, table=True):
+    id: Optional[int] = Field(default=None,primary_key=True)
+    token_hash: str = Field(sa_column=Column(String(64),unique=True,nullable=False))
+    account_id: int = Field(foreign_key="account.id")
+    expires_at: int

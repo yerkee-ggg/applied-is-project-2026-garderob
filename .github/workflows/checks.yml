@@ -24,17 +24,21 @@ jobs:
           curl --fail http://127.0.0.1:8000/health
           curl --fail http://127.0.0.1:8501/_stcore/health
           python - <<'PY'
-          import requests
+          import requests,secrets
           base="http://127.0.0.1:8000"
-          rows=requests.get(base+"/items",timeout=10)
+          http=requests.Session()
+          auth=http.post(base+"/auth/register",json={"username":"ciowner","password":secrets.token_urlsafe(20)},timeout=10)
+          assert auth.status_code==201,auth.text
+          http.headers["Authorization"]="Bearer "+auth.json()["access_token"]
+          rows=http.get(base+"/items",timeout=10)
           rows.raise_for_status()
           assert len(rows.json()) >= 36
           data=dict(sku="CL-CITEST01",name="CI товар",price=1000,quantity=2,category_id=1,supplier_id=1)
-          r=requests.post(base+"/items",json=data,timeout=10)
+          r=http.post(base+"/items",json=data,timeout=10)
           assert r.status_code==201,r.text
           item_id=r.json()["id"]
-          assert requests.patch(base+f"/items/{item_id}",json={"price":2000},timeout=10).json()["price"]==2000
-          assert requests.delete(base+f"/items/{item_id}",timeout=10).status_code==204
+          assert http.patch(base+f"/items/{item_id}",json={"price":2000},timeout=10).json()["price"]==2000
+          assert http.delete(base+f"/items/{item_id}",timeout=10).status_code==204
           PY
       - if: always()
         run: docker compose logs --no-color

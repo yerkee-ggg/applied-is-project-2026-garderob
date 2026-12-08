@@ -7,7 +7,7 @@ from app.database.db import get_session,make_engine
 from app.database.models import Category,Supplier,Item
 
 @pytest.fixture
-def client():
+def anonymous_client():
     engine=make_engine("sqlite://")
     # Single connection across FastAPI worker threads for an isolated in-memory database.
     from sqlmodel import create_engine
@@ -23,6 +23,13 @@ def client():
     app.dependency_overrides[get_session]=session_override
     with TestClient(app) as client:yield client
     app.dependency_overrides.clear();engine.dispose()
+
+@pytest.fixture
+def client(anonymous_client):
+    response=anonymous_client.post("/auth/register",json={"username":"testowner","password":"TestPassword123!"})
+    assert response.status_code==201
+    anonymous_client.headers["Authorization"]="Bearer "+response.json()["access_token"]
+    return anonymous_client
 
 def payload(**changes):
     return dict(sku="CL-TEST01",name="Футболка тест",price=9900,quantity=10,min_stock=3,category_id=1,supplier_id=1,**changes)

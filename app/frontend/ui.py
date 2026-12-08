@@ -8,12 +8,19 @@ st.set_page_config(page_title="Гардероб",page_icon="G",layout="wide")
 
 def api(method,path,**kwargs):
     try:
-        r=requests.request(method,BASE_URL+path,timeout=10,**kwargs)
+        headers=kwargs.pop("headers",{})
+        if st.session_state.get("auth_token"):headers["Authorization"]="Bearer "+st.session_state.auth_token
+        r=requests.request(method,BASE_URL+path,timeout=10,headers=headers,**kwargs)
         r.raise_for_status()
         return r.json() if r.content else {}
     except requests.HTTPError as e:
         try:detail=e.response.json().get("detail","Ошибка запроса")
         except ValueError:detail="Ошибка сервера"
+        if isinstance(detail,list):
+            detail="; ".join(str(item.get("msg","Неверные данные")) for item in detail)
+        if e.response.status_code==401 and st.session_state.get("auth_token"):
+            st.session_state.pop("auth_token",None);st.session_state.pop("auth_user",None)
+            st.session_state.flash="Сессия завершена. Войдите снова.";st.rerun()
         st.error(str(detail));return None
     except requests.RequestException:
         st.error("Сервер недоступен. Запустите FastAPI и повторите попытку.");return None
@@ -21,6 +28,32 @@ def api(method,path,**kwargs):
 st.markdown("<style>"+Path(__file__).with_name("style.css").read_text(encoding="utf-8-sig")+"</style>",unsafe_allow_html=True)
 st.markdown('<div class="brand-row"><div class="brand-mark">G</div><div><div class="brand-name">Гардероб</div><div class="brand-caption">Склад магазина одежды</div></div><div class="brand-note">Всё на своём месте</div></div>',unsafe_allow_html=True)
 if "flash" in st.session_state:st.success(st.session_state.pop("flash"))
+if not st.session_state.get("auth_token"):
+    status=api("GET","/auth/status")
+    if status is None:st.stop()
+    setup=status["setup_required"]
+    st.markdown('<div class="page-heading"><div class="eyebrow">Личный доступ</div><h1>'+("Создать аккаунт" if setup else "Добро пожаловать")+'</h1><p>'+("Зарегистрируйте владельца склада. Другие пользователи не смогут создать аккаунт самостоятельно." if setup else "Войдите, чтобы работать со складом.")+'</p></div>',unsafe_allow_html=True)
+    left,form_column,right=st.columns([1,2,1])
+    with form_column:
+        with st.form("auth",clear_on_submit=True):
+            username=st.text_input("Логин",key="login_name",help="От 3 до 40 латинских букв, цифр, точек, дефисов или подчёркиваний")
+            password=st.text_input("Пароль",type="password",key="login_password",help="От 8 до 128 символов")
+            confirmation=st.text_input("Повторите пароль",type="password",key="login_confirmation") if setup else None
+            submitted=st.form_submit_button("Создать аккаунт" if setup else "Войти")
+        if submitted:
+            if confirmation is not None and confirmation!=password:st.error("Пароли не совпадают")
+            else:
+                result=api("POST","/auth/register" if setup else "/auth/login",json={"username":username,"password":password})
+                if result:
+                    st.session_state.auth_token=result["access_token"];st.session_state.auth_user=result["username"];st.rerun()
+    st.stop()
+user=api("GET","/auth/me")
+if user is None:st.stop()
+account_col,logout_col=st.columns([6,1])
+account_col.caption("Вы вошли как "+user["username"])
+if logout_col.button("Выйти",use_container_width=True):
+    api("POST","/auth/logout")
+    st.session_state.pop("auth_token",None);st.session_state.pop("auth_user",None);st.rerun()
 page=st.radio("Раздел",["Обзор","Каталог","Новый товар","Движение товара","Справочники","Журнал"],horizontal=True,label_visibility="collapsed")
 headings={
  "Обзор":("Рабочее пространство","Склад под контролем","Главные цифры и товары, которым нужно внимание."),
